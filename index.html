@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>待辦清單 To-Do</title>
+  <style>
+    :root{
+      --bg:#0f172a;        /* slate-900 */
+      --panel:#111827;     /* gray-900 */
+      --muted:#94a3b8;     /* slate-400 */
+      --text:#e5e7eb;      /* gray-200 */
+      --accent:#22c55e;    /* green-500 */
+      --accent-2:#38bdf8;  /* sky-400 */
+      --danger:#ef4444;    /* red-500 */
+      --warning:#f59e0b;   /* amber-500 */
+      --card:#0b1220;      /* custom dark */
+      --ring:#334155;      /* slate-700 */
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      background:linear-gradient(120deg,#0b1020 0%, #0f172a 60%, #0b1020 100%);
+      color:var(--text);
+      font:16px/1.6 "Microsoft JhengHei", system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans TC", sans-serif;
+      letter-spacing:.2px;
+    }
+    .wrap{
+      max-width:900px;
+      margin:40px auto;
+      padding:24px;
+    }
+    .card{
+      background:rgba(255,255,255,.03);
+      border:1px solid var(--ring);
+      border-radius:16px;
+      box-shadow:0 10px 30px rgba(0,0,0,.35);
+      overflow:hidden;
+      backdrop-filter: blur(6px);
+    }
+    header{
+      padding:20px 20px 0 20px;
+      display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between
+    }
+    .title{
+      display:flex;align-items:center;gap:10px
+    }
+    .logo{
+      width:40px;height:40px;border-radius:10px;
+      display:grid;place-items:center;
+      background:conic-gradient(from 210deg, var(--accent), var(--accent-2));
+      color:#08121a;font-weight:800;
+      box-shadow:0 6px 18px rgba(34,197,94,.45);
+    }
+    h1{margin:0;font-size:20px;font-weight:800}
+    .hint{color:var(--muted);font-size:12px}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    input,select,button{
+      border:1px solid var(--ring);
+      background:#0a1222;color:var(--text);
+      padding:10px 12px;border-radius:10px;
+      outline:none;transition:.15s ease;
+    }
+    input::placeholder{color:#94a3b899}
+    input:focus,select:focus{box-shadow:0 0 0 2px #38bdf880;border-color:#38bdf8}
+    button{cursor:pointer;border-color:#1f2937}
+    .btn-primary{background:var(--accent);color:#06210f;border:none;font-weight:700}
+    .btn-ghost{background:transparent}
+    .btn-danger{background:var(--danger);border:none}
+    .btn-outline{background:transparent;border:1px dashed var(--ring)}
+    .toolbar{
+      padding:14px 20px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between
+    }
+    .filters{display:flex;gap:8px;flex-wrap:wrap}
+    .chip{
+      padding:8px 10px;border-radius:999px;border:1px solid var(--ring);
+      color:var(--muted);background:#0b1220;cursor:pointer;font-size:13px
+    }
+    .chip.active{border-color:var(--accent-2);color:#e2f2ff;background:#0b1828}
+    .list{padding:0 10px 8px 10px}
+    .empty{padding:24px;color:var(--muted);text-align:center}
+    .task{
+      list-style:none;display:grid;grid-template-columns:32px 1fr auto;gap:10px;
+      align-items:center;padding:12px;border-radius:12px;margin:10px 0;
+      background:linear-gradient(180deg,#0c1426, #0a1220);
+      border:1px solid var(--ring);
+    }
+    .task.dragging{opacity:.6;border-style:dashed}
+    .task .titleBox{display:flex;flex-direction:column;gap:6px}
+    .task .meta{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+    .pri{padding:2px 8px;border-radius:999px;font-weight:700}
+    .pri.high{background:#7f1d1d;color:#fecaca}
+    .pri.mid{background:#1e293b;color:#c7d2fe}
+    .pri.low{background:#052e1a;color:#bbf7d0}
+    .due.over{color:#fecaca}
+    .actions{display:flex;gap:6px}
+    .actions button{padding:8px 10px}
+    .titleText[contenteditable="true"]{
+      outline:1px dashed #38bdf8;border-radius:6px;padding:2px 4px;background:#07101c
+    }
+    .mute{color:var(--muted)}
+    .count{font-size:13px;color:#a3e3ff}
+    footer{padding:8px 20px 20px 20px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+    .kbd{border:1px solid var(--ring);border-bottom-width:3px;border-radius:6px;padding:1px 6px;background:#0b1628;font-weight:700}
+    .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(1px,1px,1px,1px)}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <header>
+        <div class="title">
+          <div class="logo">✓</div>
+          <div>
+            <h1>待辦清單</h1>
+            <div class="hint">Enter 立即新增．雙擊標題可直接編輯．拖曳可排序</div>
+          </div>
+        </div>
+        <div class="count"><span id="leftCount">0</span> 個未完成</div>
+      </header>
+
+      <!-- 新增區 -->
+      <div class="toolbar">
+        <div class="row" style="flex:1 1 520px">
+          <input id="inputTitle" type="text" placeholder="輸入待辦事項..." style="flex:1 1 260px" />
+          <input id="inputDue" type="date" aria-label="到期日"/>
+          <select id="inputPri" aria-label="優先級">
+            <option value="mid">中優先</option>
+            <option value="high">高優先</option>
+            <option value="low">低優先</option>
+          </select>
+          <button id="btnAdd" class="btn-primary">新增</button>
+        </div>
+        <div class="row" style="flex:0 0 auto">
+          <input id="searchBox" type="search" placeholder="搜尋..." />
+        </div>
+      </div>
+
+      <!-- 篩選與批次功能 -->
+      <div class="toolbar" style="padding-top:0">
+        <div class="filters">
+          <button class="chip active" data-filter="all">全部</button>
+          <button class="chip" data-filter="active">未完成</button>
+          <button class="chip" data-filter="done">已完成</button>
+        </div>
+        <div class="row">
+          <button id="btnClearDone" class="btn-ghost">清除已完成</button>
+          <button id="btnExport" class="btn-outline">匯出 JSON</button>
+          <label class="btn-outline" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">
+            匯入 JSON <input id="importFile" type="file" accept="application/json" class="sr">
+          </label>
+        </div>
+      </div>
+
+      <!-- 清單 -->
+      <ul id="list" class="list" aria-live="polite"></ul>
+      <div id="empty" class="empty" hidden>目前沒有待辦事項，先從上方輸入吧。</div>
+
+      <footer>
+        <div>
+          快捷鍵：<span class="kbd">Enter</span> 新增、<span class="kbd">Esc</span> 取消編輯、<span class="kbd">Ctrl</span> / <span class="kbd">Cmd</span> + <span class="kbd">S</span> 儲存編輯
+        </div>
+        <div class="mute">資料僅儲存在本機瀏覽器（localStorage）</div>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    // ======= 資料層 =======
+    const STORAGE_KEY = 'todoList_v1';
+    /** @type {Array<{id:string,title:string,done:boolean,pri:'high'|'mid'|'low',due?:string, created:number}>} */
+    let tasks = [];
+
+    function load(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        tasks = raw ? JSON.parse(raw) : [];
+      }catch(e){
+        console.warn('讀取失敗，重置清單', e);
+        tasks = [];
+      }
+    }
+    function save(){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    }
+    function uid(){ return Math.random().toString(36).slice(2,9) + Date.now().toString(36).slice(-4); }
+
+    // ======= DOM 快取 =======
+    const $list = document.getElementById('list');
+    const $empty = document.getElementById('empty');
+    const $inputTitle = document.getElementById('inputTitle');
+    const $inputDue = document.getElementById('inputDue');
+    const $inputPri = document.getElementById('inputPri');
+    const $btnAdd = document.getElementById('btnAdd');
+    const $search = document.getElementById('searchBox');
+    const $chips = Array.from(document.querySelectorAll('.chip'));
+    const $leftCount = document.getElementById('leftCount');
+    const $btnClearDone = document.getElementById('btnClearDone');
+    const $btnExport = document.getElementById('btnExport');
+    const $importFile = document.getElementById('importFile');
+
+    let currentFilter = 'all'; // 'all' | 'active' | 'done'
+    let draggingId = null;
+
+    // ======= UI 渲染 =======
+    function render(){
+      const q = $search.value.trim().toLowerCase();
+      let items = tasks.slice();
+
+      if(currentFilter === 'active') items = items.filter(t=>!t.done);
+      if(currentFilter === 'done')   items = items.filter(t=> t.done);
+      if(q) items = items.filter(t => (t.title||'').toLowerCase().includes(q));
+
+      $list.innerHTML = '';
+      if(items.length === 0){
+        $empty.hidden = false;
+      }else{
+        $empty.hidden = true;
+        for(const t of items){
+          $list.appendChild(renderItem(t));
+        }
+      }
+      updateLeftCount();
+    }
+
+    function renderItem(t){
+      const li = document.createElement('li');
+      li.className = 'task';
+      li.draggable = true;
+      li.dataset.id = t.id;
+
+      // 拖曳
+      li.addEventListener('dragstart', e=>{
+        draggingId = t.id;
+        li.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      li.addEventListener('dragend', ()=>{
+        li.classList.remove('dragging');
+        draggingId = null;
+        save();
+      });
+      li.addEventListener('dragover', e=>{
+        e.preventDefault();
+        const draggingIdx = tasks.findIndex(x=>x.id===draggingId);
+        const overIdx = tasks.findIndex(x=>x.id===t.id);
+        if(draggingIdx < 0 || overIdx < 0 || draggingIdx === overIdx) return;
+        // 垂直移動時，放在目標之前
+        const moving = tasks.splice(draggingIdx,1)[0];
+        tasks.splice(overIdx,0,moving);
+        render(); // 重新渲染以更新順序
+      });
+
+      // 完成切換
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = t.done;
+      cb.title = '完成/未完成';
+      cb.addEventListener('change', ()=>{
+        t.done = cb.checked;
+        save(); render();
+      });
+
+      // 標題與中繼資料
+      const box = document.createElement('div'); box.className='titleBox';
+
+      const title = document.createElement('div');
+      title.className = 'titleText';
+      title.textContent = t.title;
+      title.title = '雙擊可編輯';
+      title.addEventListener('dblclick', ()=>enterEdit(title, t));
+      title.addEventListener('keydown', (e)=>{
+        if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s'){ e.preventDefault(); title.blur(); }
+        if(e.key==='Escape'){ title.textContent = t.title; title.blur(); }
+      });
+      title.addEventListener('blur', ()=>{
+        if(title.isContentEditable){
+          const val = title.textContent.trim();
+          t.title = val || t.title;
+          title.contentEditable = 'false';
+          save(); render();
+        }
+      });
+
+      const meta = document.createElement('div'); meta.className='meta';
+      const pri = document.createElement('span'); pri.className = `pri ${t.pri==='high'?'high':t.pri==='low'?'low':'mid'}`;
+      pri.textContent = t.pri==='high'?'高優先': t.pri==='low'?'低優先':'中優先';
+      const due = document.createElement('span'); due.className='due';
+      if(t.due){
+        due.textContent = '到期 ' + t.due;
+        // 過期提醒
+        const today = new Date(); today.setHours(0,0,0,0);
+        const d = new Date(t.due + 'T00:00:00');
+        if(!t.done && d < today){ due.classList.add('over'); due.title='已逾期'; }
+      }else{
+        due.textContent = '無到期日'; due.classList.add('mute');
+      }
+      meta.append(pri, due);
+      box.append(title, meta);
+
+      // 動作按鈕
+      const actions = document.createElement('div'); actions.className='actions';
+      const btnEdit = htmlBtn('✎ 編輯', ()=>enterEdit(title, t));
+      const btnPri  = htmlBtn('★ 優先', ()=>{
+        t.pri = cyclePri(t.pri); save(); render();
+      });
+      const btnDate = htmlBtn('⏰ 到期', ()=>{
+        const newDue = prompt('設定到期日（YYYY-MM-DD），清空請留白：', t.due||'');
+        if(newDue===null) return;
+        const trimmed = (newDue||'').trim();
+        t.due = trimmed || undefined; save(); render();
+      });
+      const btnDel  = htmlBtn('🗑 刪除', ()=>{
+        if(confirm('確定要刪除這筆待辦嗎？')){
+          tasks = tasks.filter(x=>x.id!==t.id); save(); render();
+        }
+      });
+      btnDel.classList.add('btn-danger');
+
+      actions.append(btnEdit, btnPri, btnDate, btnDel);
+
+      li.append(cb, box, actions);
+      if(t.done) li.style.opacity = .6;
+      return li;
+    }
+
+    function htmlBtn(text, onClick){
+      const b = document.createElement('button');
+      b.className='btn-ghost';
+      b.textContent = text;
+      b.addEventListener('click', onClick);
+      return b;
+    }
+
+    function cyclePri(p){
+      return p==='mid'?'high': p==='high'?'low':'mid';
+    }
+
+    function enterEdit(el, t){
+      el.contentEditable = 'true';
+      el.focus();
+      // 將游標移到文字末端
+      document.getSelection()?.collapse(el, el.childNodes.length);
+    }
+
+    function updateLeftCount(){
+      const left = tasks.filter(t=>!t.done).length;
+      $leftCount.textContent = left;
+    }
+
+    // ======= 事件綁定 =======
+    $btnAdd.addEventListener('click', ()=>{
+      const title = $inputTitle.value.trim();
+      if(!title){ $inputTitle.focus(); return; }
+      const task = {
+        id: uid(),
+        title,
+        done:false,
+        pri: $inputPri.value,
+        due: $inputDue.value || undefined,
+        created: Date.now()
+      };
+      tasks.unshift(task);
+      save();
+      $inputTitle.value=''; $inputDue.value='';
+      render();
+      $inputTitle.focus();
+    });
+
+    $inputTitle.addEventListener('keydown', (e)=>{
+      if(e.key==='Enter'){ e.preventDefault(); $btnAdd.click(); }
+    });
+
+    $chips.forEach(ch=>{
+      ch.addEventListener('click', ()=>{
+        $chips.forEach(x=>x.classList.remove('active'));
+        ch.classList.add('active');
+        currentFilter = ch.dataset.filter;
+        render();
+      });
+    });
+
+    $search.addEventListener('input', render);
+
+    $btnClearDone.addEventListener('click', ()=>{
+      if(tasks.some(t=>t.done)){
+        if(confirm('刪除所有「已完成」的項目？')){
+          tasks = tasks.filter(t=>!t.done); save(); render();
+        }
+      }
+    });
+
+    $btnExport.addEventListener('click', ()=>{
+      const data = JSON.stringify(tasks, null, 2);
+      const blob = new Blob([data], {type:'application/json'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'todo-export.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    $importFile.addEventListener('change', (e)=>{
+      const file = e.target.files?.[0];
+      if(!file) return;
+      const reader = new FileReader();
+      reader.onload = ()=>{
+        try{
+          const arr = JSON.parse(reader.result);
+          if(!Array.isArray(arr)) throw new Error('格式錯誤');
+          // 簡單驗證欄位
+          for(const o of arr){
+            if(typeof o.title !== 'string') throw new Error('缺少 title');
+            if(!o.id) o.id = uid();
+            if(typeof o.done !== 'boolean') o.done = false;
+            if(!['high','mid','low'].includes(o.pri)) o.pri = 'mid';
+          }
+          tasks = arr; save(); render();
+          alert('匯入完成');
+        }catch(err){
+          alert('匯入失敗：'+ err.message);
+        }finally{
+          e.target.value = '';
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    });
+
+    // 編輯快捷鍵（全域）
+    document.addEventListener('keydown', (e)=>{
+      const active = document.activeElement;
+      const isEditing = active && active.classList && active.classList.contains('titleText') && active.isContentEditable;
+      if(isEditing){
+        if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s'){
+          e.preventDefault(); active.blur();
+        }
+        if(e.key==='Escape'){ e.preventDefault(); active.blur(); }
+      }
+    });
+
+    // 初始
+    load(); render();
+  </script>
+</body>
+</html>
