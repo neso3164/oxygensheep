@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>待辦清單 To-Do</title>
+  <title>待辦清單列</title>
   <style>
     :root{
       --bg:#0f172a;        /* slate-900 */
@@ -312,7 +312,7 @@
         t.due = trimmed || undefined; save(); render();
       });
       const btnDel  = htmlBtn('🗑 刪除', ()=>{
-        if(confirm('確定要刪除這筆待辦嗎？')){
+        if(confirm('確定要刪除這筆待辦你做完了嗎？')){
           tasks = tasks.filter(x=>x.id!==t.id); save(); render();
         }
       });
@@ -444,3 +444,4 @@
   </script>
 </body>
 </html>
+
